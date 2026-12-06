@@ -137,6 +137,11 @@ Additionally, we support the COT setting with
 python -m lcb_runner.runner.main --model {model_name} --scenario codeexecution --cot_code_execution --evaluate
 ```
 
+Predictions containing the exact input function-call string are scored as incorrect,
+not omitted: every generation retains its position in `graded_list` and counts
+toward the `pass@1` denominator. Existing evaluations that omitted these predictions
+must be recomputed from the saved generations rather than reusing their grades.
+
 ## Custom Evaluation
 Alternatively, you can using [`lcb_runner/runner/custom_evaluator.py`](./lcb_runner/runner/custom_evaluator.py) to directly evaluated model generations in a custom file. The file should contain a list of model outputs, appropriately formatted for evaluation in the order of benchmark problems. 
 
