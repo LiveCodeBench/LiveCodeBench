@@ -1,6 +1,36 @@
 from lcb_runner.lm_styles import LMStyle, LanguageModel
 
 
+def merge_eval_results(previous, current, previous_size: int, current_size: int):
+    """Keep per-problem metrics in the same order as the appended eval_all rows."""
+    old_scores, new_scores = previous[0], current[0]
+
+    def append_indexed(old, new):
+        # JSON turns saved indexes into strings, and every batch starts at zero.
+        rows = {int(i): value for i, value in old.items()}
+        rows.update({previous_size + int(i): value for i, value in new.items()})
+        return rows
+
+    # A pass@k is defined for the combined run only if both batches support k.
+    scores = {
+        key: (previous_size * old_scores[key] + current_size * value)
+        / (previous_size + current_size)
+        for key, value in new_scores.items()
+        if key != "detail" and key in old_scores
+    }
+    if "detail" in new_scores:
+        scores["detail"] = {
+            key: append_indexed(old_scores["detail"][key], values)
+            for key, values in new_scores["detail"].items()
+            if key in old_scores["detail"]
+        }
+
+    merged = [scores, append_indexed(previous[1], current[1])]
+    if len(current) == 3:
+        merged.append(previous[2] + current[2])
+    return merged
+
+
 def build_runner(args, model: LanguageModel):
     if model.model_style == LMStyle.OpenAIChat:
         from lcb_runner.runner.oai_runner import OpenAIRunner

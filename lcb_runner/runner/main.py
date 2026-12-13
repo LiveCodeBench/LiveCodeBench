@@ -4,7 +4,7 @@ import json
 from lcb_runner.runner.parser import get_args
 from lcb_runner.utils.scenarios import Scenario
 from lcb_runner.lm_styles import LanguageModelStore
-from lcb_runner.runner.runner_utils import build_runner
+from lcb_runner.runner.runner_utils import build_runner, merge_eval_results
 from lcb_runner.utils.path_utils import get_output_path
 from lcb_runner.evaluation import extract_instance_results
 from lcb_runner.runner.scenario_router import (
@@ -135,24 +135,7 @@ def main():
             metrics = get_metrics(args.scenario, args, benchmark, combined_results)
             graded = extract_instance_results(metrics[1])
 
-            if old_eval_results:
-                for key in metrics[0]:
-                    if key in old_eval_results[0]:
-                        if key != "detail":
-                            metrics[0][key] = (
-                                old_eval_size * old_eval_results[0][key]
-                                + new_eval_size * metrics[0][key]
-                            )
-                            metrics[0][key] /= old_eval_size + new_eval_size
-
-                for key in metrics[0]["detail"]:
-                    if key in old_eval_results[0]["detail"]:
-                        metrics[0]["detail"][key] = {
-                            **metrics[0]["detail"][key],
-                            **old_eval_results[0]["detail"][key],
-                        }
-                metrics[1] = {**metrics[1], **old_eval_results[1]}
-            else:
+            if not old_eval_results:
                 print("Old eval file not present, cannot update eval file")
                 metrics = {}
 
@@ -175,9 +158,6 @@ def main():
                     benchmark, combined_results, graded, metadatas
                 )
             ]
-            if metrics and old_eval_results:
-                old_eval_results
-                metrics[2] = old_eval_results[2] + metrics[2]
         elif args.scenario == Scenario.selfrepair:
             metadatas = metrics[2]
             with open(
@@ -214,6 +194,11 @@ def main():
                 )
             ]
 
+        # New rows must be graded and annotated using only the new batch.
+        if old_eval_results:
+            metrics = merge_eval_results(
+                old_eval_results, metrics, len(old_eval_all_results), len(benchmark)
+            )
         save_eval_results = old_eval_all_results + save_eval_results
 
         with open(eval_file, "w") as f:
