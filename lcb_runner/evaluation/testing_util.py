@@ -141,7 +141,9 @@ def make_function(code: str) -> str:
         )
         main_code = (
             import_string
-            + "\n"
+            # Drop the wildcard imports' binding so open(0) uses the
+            # builtins.open mock installed by call_method for each case.
+            + "\ndel open\n"
             + ast.unparse(import_stmts)  # type: ignore
             + "\n"
             + ast.unparse(function_ast)  # type: ignore
