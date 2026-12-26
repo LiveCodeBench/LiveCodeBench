@@ -1,3 +1,5 @@
+import re
+
 from lcb_runner.lm_styles import LMStyle
 
 
@@ -10,7 +12,13 @@ def extract_code(model_output: str, lmstyle: LMStyle):
     elif lmstyle == LMStyle.GenericBase:
         return model_output.strip()
     else:
-        indexlines = [i for i, line in enumerate(outputlines) if "```" in line]
+        # Fences start on their own line. A backtick fence's info string
+        # cannot contain backticks, which excludes inline examples.
+        indexlines = [
+            i
+            for i, line in enumerate(outputlines)
+            if re.fullmatch(r"[ \t]*`{3,}[^`]*", line)
+        ]
         if len(indexlines) < 2:
             return ""
         # return "\n".join(outputlines[indexlines[0] + 1 : indexlines[1]])
