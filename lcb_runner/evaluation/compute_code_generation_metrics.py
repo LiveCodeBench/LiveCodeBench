@@ -42,14 +42,24 @@ def check_correctness(sample, generation, timeout, debug=True):
     p.join(
         timeout=(timeout + 1) * len(json.loads(sample["input_output"])["inputs"]) + 5
     )
-    if p.is_alive():
+    timed_out = p.is_alive()
+    if timed_out:
         p.kill()
-    if not result:
-        in_outs = json.loads(sample["input_output"])
-        # consider that all tests failed
-        result = [[-1 for i in range(len(in_outs["inputs"]))]]
+        p.join()
+    if not result or not metadata_list:
+        inputs = json.loads(sample["input_output"])["inputs"]
+        error = (
+            "global timeout"
+            if timed_out
+            else f"Worker exited without a complete result (exit code {p.exitcode})"
+        )
         if debug:
-            print(f"global timeout")
+            print(error)
+        return [-1] * len(inputs), {
+            "error": error,
+            "error_code": -3 if timed_out else -5,
+            "error_message": "Time Limit Exceeded" if timed_out else "TestRunnerError",
+        }
     return result[0], metadata_list[0]
 
 
