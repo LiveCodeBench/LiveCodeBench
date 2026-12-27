@@ -4,6 +4,7 @@ import json
 import tqdm
 
 from lcb_runner.evaluation.pass_k_utils import compute_metrics_from_results
+from lcb_runner.utils.extraction_utils import extract_test_assertion
 
 
 def parse_assert_statement(statement):
@@ -37,42 +38,15 @@ def parse_assert_statement(statement):
 
 
 def check_testcase_output(testcase_str, expected_output):
-
-    if len(testcase_str.splitlines()) > 1:
-        for line in testcase_str.splitlines():
-            if line.startswith("#"):
-                continue
-            if "assert" in line:
-                testcase_str = line
-                break
-
-    testcase_str = testcase_str.strip()
-
-    if "assert" in testcase_str:
-        testcase_output_str = str(parse_assert_statement(testcase_str))
-
-    else:
-        testcase_output_str = testcase_str
-
-    global_result = None
-
+    assertion = extract_test_assertion(testcase_str)
+    output = (
+        parse_assert_statement(assertion) if assertion is not None else testcase_str.strip()
+    )
+    # The prediction should supply an output value, not code to compute it.
     try:
-        testcase_output_eval = eval(testcase_output_str)
-    except:
-        global_result = False
-        # print("Failed to eval testcase output", testcase_output_str)
-        # breakpoint()
-
-    try:
-        expected_output_eval = json.loads(expected_output)
-    except:
-        global_result = False
-        print("Failed to eval expected testcase output", expected_output)
-
-    if global_result is None:
-        global_result = testcase_output_eval == expected_output_eval
-
-    return global_result
+        return ast.literal_eval(output) == json.loads(expected_output)
+    except (SyntaxError, ValueError, TypeError, RecursionError):
+        return False
 
 
 def test_output_metrics(
