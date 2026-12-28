@@ -119,12 +119,59 @@ def clean_if_name(code: str) -> str:
     return code
 
 
+def split_future_imports(
+    stmts: list[ast.stmt],
+) -> tuple[list[ast.stmt], list[ast.stmt]]:
+    """Extract valid leading `from __future__ import ...` statements (PEP 236)."""
+    idx = 0
+    prefix: list[ast.stmt] = []
+    if (
+        stmts
+        and isinstance(stmts[0], ast.Expr)
+        and isinstance(stmts[0].value, ast.Constant)
+        and isinstance(stmts[0].value.value, str)
+    ):
+        prefix.append(stmts[0])
+        idx = 1
+
+    future_stmts: list[ast.stmt] = []
+    while idx < len(stmts):
+        stmt = stmts[idx]
+        if isinstance(stmt, ast.ImportFrom) and stmt.module == "__future__":
+            future_stmts.append(stmt)
+            idx += 1
+        else:
+            break
+
+    return future_stmts, prefix + stmts[idx:]
+
+
+def prepend_imports(code: str) -> str:
+    try:
+        astree = ast.parse(code)
+    except SyntaxError:
+        return import_string + "\n\n" + code
+
+    future_stmts, remaining_stmts = split_future_imports(astree.body)
+    if not future_stmts:
+        return import_string + "\n\n" + code
+
+    return (
+        ast.unparse(future_stmts)
+        + "\n"
+        + import_string
+        + "\n\n"
+        + ast.unparse(remaining_stmts)
+    )
+
+
 def make_function(code: str) -> str:
     try:
         import_stmts = []
         all_other_stmts = []
         astree = ast.parse(code)
-        for stmt in astree.body:
+        future_stmts, remaining_stmts = split_future_imports(astree.body)
+        for stmt in remaining_stmts:
             if isinstance(stmt, (ast.Import, ast.ImportFrom)):
                 import_stmts.append(stmt)
             else:
@@ -139,8 +186,10 @@ def make_function(code: str) -> str:
             decorator_list=[],
             lineno=-1,
         )
+        future_prefix = ast.unparse(future_stmts) + "\n" if future_stmts else ""
         main_code = (
-            import_string
+            future_prefix
+            + import_string
             + "\n"
             + ast.unparse(import_stmts)  # type: ignore
             + "\n"
@@ -231,7 +280,7 @@ def grade_call_based(
 ):
     # call-based clean up logic
     # need to wrap in try-catch logic after to catch the correct errors, but for now this is fine.
-    code = import_string + "\n\n" + code
+    code = prepend_imports(code)
     compiled_sol = compile_code(code, timeout)
 
     if compiled_sol is None:
