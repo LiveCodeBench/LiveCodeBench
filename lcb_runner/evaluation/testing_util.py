@@ -194,15 +194,10 @@ def compile_code(code: str, timeout: int):
     try:
         tmp_sol = ModuleType("tmp_sol", "")
         exec(code, tmp_sol.__dict__)
-        if "class Solution" in code:
-            # leetcode wraps solutions in `Solution`
-            # this is a hack to check if it is leetcode solution or not
-            # currently livecodebench only supports LeetCode but
-            # else condition allows future extensibility to other platforms
-            compiled_sol = tmp_sol.Solution()
-        else:
-            # do nothing in the other case since function is accesible
-            compiled_sol = tmp_sol
+        # A stdio wrapper can contain a local Solution class. Only instantiate
+        # the class when it is actually defined at module scope.
+        solution = tmp_sol.__dict__.get("Solution")
+        compiled_sol = solution() if isinstance(solution, type) else tmp_sol
 
         assert compiled_sol is not None
     finally:
