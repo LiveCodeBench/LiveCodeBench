@@ -95,36 +95,61 @@ def compute_scores(args):
     totals = [len(x["graded_list"]) for x in results]
     corrects = [sum(x["graded_list"]) for x in results]
 
-    easy_totals = [len(x["graded_list"]) for x in results if x["difficulty"] == "easy"]
-    med_totals = [len(x["graded_list"]) for x in results if x["difficulty"] == "medium"]
-    hard_totals = [len(x["graded_list"]) for x in results if x["difficulty"] == "hard"]
-    easy_corrects = [sum(x["graded_list"]) for x in results if x["difficulty"] == "easy"]
-    med_corrects = [sum(x["graded_list"]) for x in results if x["difficulty"] == "medium"]
-    hard_corrects = [sum(x["graded_list"]) for x in results if x["difficulty"] == "hard"]
+    easy_totals = [
+        len(x["graded_list"])
+        for x in results
+        if "difficulty" in x and x["difficulty"] == "easy"
+    ]
+    med_totals = [
+        len(x["graded_list"])
+        for x in results
+        if "difficulty" in x and x["difficulty"] == "medium"
+    ]
+    hard_totals = [
+        len(x["graded_list"])
+        for x in results
+        if "difficulty" in x and x["difficulty"] == "hard"
+    ]
+    easy_corrects = [
+        sum(x["graded_list"])
+        for x in results
+        if "difficulty" in x and x["difficulty"] == "easy"
+    ]
+    med_corrects = [
+        sum(x["graded_list"])
+        for x in results
+        if "difficulty" in x and x["difficulty"] == "medium"
+    ]
+    hard_corrects = [
+        sum(x["graded_list"])
+        for x in results
+        if "difficulty" in x and x["difficulty"] == "hard"
+    ]
     for k in [1, 5, 10, 25, 50, 100, 150, 200]:
-        print(
-            f"Pass@{k} = ",
-            estimate_pass_at_k(totals, corrects, k).mean(),
-            # np.array(
-            #     [estimate_pass_at_k(t, c, k) for t, c in zip(totals, corrects)]
-            # ).mean(),
-        )
-        print(
-            f"Easy Pass@{k} = ",
-            estimate_pass_at_k(easy_totals, easy_corrects, k).mean(),
-        )
-        print(
-            f"Medium Pass@{k} = ",
-            estimate_pass_at_k(med_totals, med_corrects, k).mean(),
-        )
-        print(
-            f"Hard Pass@{k} = ",
-            estimate_pass_at_k(hard_totals, hard_corrects, k).mean(),
-        )
-
+        if totals and all(t >= k for t in totals):
+            print(
+                f"Pass@{k} = ",
+                estimate_pass_at_k(totals, corrects, k).mean(),
+            )
+        if easy_totals and all(t >= k for t in easy_totals):
+            print(
+                f"Easy Pass@{k} = ",
+                estimate_pass_at_k(easy_totals, easy_corrects, k).mean(),
+            )
+        if med_totals and all(t >= k for t in med_totals):
+            print(
+                f"Medium Pass@{k} = ",
+                estimate_pass_at_k(med_totals, med_corrects, k).mean(),
+            )
+        if hard_totals and all(t >= k for t in hard_totals):
+            print(
+                f"Hard Pass@{k} = ",
+                estimate_pass_at_k(hard_totals, hard_corrects, k).mean(),
+            )
 
     pass_1_list = [result["pass@1"] for result in results]
-    print(f"Pass@1: {sum(pass_1_list) / len(pass_1_list)}")
+    if len(pass_1_list) > 0:
+        print(f"Pass@1: {sum(pass_1_list) / len(pass_1_list)}")
 
     easy_pass_1_list = [
         result["pass@1"]
