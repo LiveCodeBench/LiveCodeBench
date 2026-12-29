@@ -226,6 +226,30 @@ def get_stripped_lines(val: str):
     return [val_line.strip() for val_line in val.split("\n")]
 
 
+def _to_plain_data(value, _depth=0):
+    """Return plain builtin data, rejecting objects with custom types."""
+    if _depth > 100:
+        raise ValueError("prediction nested too deeply")
+    if value is None or type(value) in (bool, int, float, str, bytes):
+        return value
+    # numpy scalar (e.g. np.int64, np.bool_): compare by its Python value
+    if type(value).__module__ == "numpy" and hasattr(value, "item") and getattr(value, "ndim", None) == 0:
+        return value.item()
+    # Containers are rebuilt from their contents, so equality methods defined by
+    # the submitted code are never consulted. dict subclasses such as Counter and
+    # defaultdict are rebuilt as plain dicts, as their contents compare the same.
+    if isinstance(value, list):
+        return [_to_plain_data(v, _depth + 1) for v in list.__iter__(value)]
+    if isinstance(value, tuple):
+        return tuple(_to_plain_data(v, _depth + 1) for v in tuple.__iter__(value))
+    if isinstance(value, dict):
+        return {
+            _to_plain_data(k, _depth + 1): _to_plain_data(v, _depth + 1)
+            for k, v in dict.items(value)
+        }
+    raise TypeError(f"prediction has non-plain type {type(value).__name__}")
+
+
 def grade_call_based(
     code: str, all_inputs: list, all_outputs: list, fn_name: str, timeout: int
 ):
@@ -265,6 +289,9 @@ def grade_call_based(
             if isinstance(prediction, tuple):
                 prediction = list(prediction)
 
+            # Compare plain data only. A submitted object with a custom __eq__
+            # must not be able to declare itself equal to the expected output.
+            prediction = _to_plain_data(prediction)
             tmp_result = prediction == gt_out
 
             # handle floating point comparisons
