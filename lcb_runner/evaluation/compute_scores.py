@@ -74,18 +74,18 @@ def compute_scores(args):
         results = json.load(f)
 
     for res in results:
-        res["contest_date"] = datetime.fromisoformat(res["contest_date"])
+        res["contest_date"] = datetime.fromisoformat(res["contest_date"]).date()
 
     if args.start_date is not None:
-        args.start_date = datetime.strptime(args.start_date, "%Y-%m-%d")
+        start_date = datetime.strptime(args.start_date, "%Y-%m-%d").date()
         results = [
-            result for result in results if args.start_date <= result["contest_date"]
+            result for result in results if start_date <= result["contest_date"]
         ]
 
     if args.end_date is not None:
-        args.end_date = datetime.strptime(args.end_date, "%Y-%m-%d")
+        end_date = datetime.strptime(args.end_date, "%Y-%m-%d").date()
         results = [
-            result for result in results if result["contest_date"] <= args.end_date
+            result for result in results if result["contest_date"] <= end_date
         ]
 
     if args.platform is not None:
