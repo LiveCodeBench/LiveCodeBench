@@ -243,7 +243,8 @@ def grade_call_based(
         return
 
     all_inputs = [
-        [json.loads(line) for line in inputs.split("\n")] for inputs in all_inputs
+        [json.loads(line) for line in inputs.removesuffix("\n").split("\n")]
+        for inputs in all_inputs
     ]
 
     all_outputs = [json.loads(output) for output in all_outputs]
