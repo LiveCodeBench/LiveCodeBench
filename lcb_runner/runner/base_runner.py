@@ -75,6 +75,7 @@ class BaseRunner(ABC):
             )
             for prompt in prompts
         ]
+        failed_indices = set()
         if self.args.multiprocess > 1:
             parallel_outputs = run_tasks_in_parallel(
                 self.run_single,
@@ -82,19 +83,22 @@ class BaseRunner(ABC):
                 self.args.multiprocess,
                 use_progress_bar=True,
             )
-            for output in parallel_outputs:
+            for index, output in enumerate(parallel_outputs):
                 if output.is_success():
                     outputs.append(output.result)
                 else:
                     print("Failed to run the model for some prompts")
                     print(output.status)
                     print(output.exception_tb)
-                    outputs.extend([""] * self.args.n)
+                    failed_indices.add(index)
+                    outputs.append([""] * self.args.n)
         else:
             outputs = [self.run_single(argument) for argument in tqdm(arguments)]
 
         if self.args.use_cache:
-            for prompt, output in zip(prompts, outputs):
+            for index, (prompt, output) in enumerate(zip(prompts, outputs)):
+                if index in failed_indices:
+                    continue
                 if isinstance(prompt, list):
                     prompt_cache = json.dumps(prompt)
                 elif isinstance(prompt, tuple):
