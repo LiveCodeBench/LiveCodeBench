@@ -15,6 +15,16 @@ from lcb_runner.runner.scenario_router import (
 )
 
 
+def _instance_key(scenario, row):
+    if not isinstance(row, dict):
+        row = vars(row)
+    if scenario == Scenario.testoutputprediction:
+        return row["question_id"], row["test_id"]
+    if scenario == Scenario.codeexecution:
+        return row["id"]
+    return row["question_id"]
+
+
 def main():
     args = get_args()
 
@@ -46,13 +56,11 @@ def main():
             for instance in old_save_results
             if instance["output_list"] and [x for x in instance["output_list"] if x]
         ]
-        old_save_results_question_ids = [
-            instance["question_id"] for instance in old_save_results
-        ]
+        saved_keys = {_instance_key(args.scenario, row) for row in old_save_results}
         remaining_benchmark = [
             instance
             for instance in benchmark
-            if instance.question_id not in old_save_results_question_ids
+            if _instance_key(args.scenario, instance) not in saved_keys
         ]
         print(
             f"Found {len(old_save_results)} existing generations, continuing with {len(remaining_benchmark)} remaining"
@@ -113,18 +121,18 @@ def main():
             else:
                 old_eval_results = None
 
-            old_eval_results_question_ids = [
-                instance["question_id"] for instance in old_eval_all_results
-            ]
+            graded_keys = {
+                _instance_key(args.scenario, row) for row in old_eval_all_results
+            }
             remaining_indices = [
                 idx
                 for idx in range(len(benchmark))
-                if benchmark[idx].question_id not in old_eval_results_question_ids
+                if _instance_key(args.scenario, benchmark[idx]) not in graded_keys
             ]
             benchmark = [benchmark[idx] for idx in remaining_indices]
             combined_results = [combined_results[idx] for idx in remaining_indices]
 
-            old_eval_size = len(old_eval_results_question_ids)
+            old_eval_size = len(old_eval_all_results)
             new_eval_size = len(benchmark)
 
             if new_eval_size == 0:
